@@ -29,6 +29,7 @@ export function Shelf({ movies, onMovieClick, index = 0, genre = 'All' }: ShelfP
           {movies.map(({ movie, isWanted }) => (
             <BluRayCase
               key={movie.id}
+              id={movie.id}
               title={movie.title}
               posterPath={movie.posterPath}
               isWanted={isWanted}
