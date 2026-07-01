@@ -37,7 +37,8 @@ to type-check after changes.
 - **`src/main.tsx`** → mounts `<App />` in `StrictMode`.
 - **`src/App.tsx`** — the whole app. Holds:
   - `collection`: `Record<string, CollectionState>` mapping movie `id` → `'owned' | 'wanted' | 'none'`.
-  - Persisted to **`localStorage` key `'3d-collection'`** (read on init, written via `useEffect`). Seeded with ids 1–9 = `owned` on first load.
+  - **Source of truth is Supabase** (see below). On mount, App fetches `archive_collection` and reconciles. `localStorage` key `'3d-collection'` is now just a **local cache** for instant first paint / offline read.
+  - **Curator mode:** editing is gated by a passphrase. The header lock button opens `UnlockModal`; a valid passphrase is stored in `localStorage` key `'3d-edit-secret'` (that device only) and enables writes. Without it the UI is read-only.
   - `sortOption` (title/year/status) and `genreFilter` state.
   - Derives `displayMovies` (owned + wanted, filtered/sorted), chunks into shelves of 6 (min 3 shelves shown).
 - **`src/data/movies.ts`** — the catalog: a large static `MOVIES: Movie[]` array (~500+ entries) sorted by title. This is the source of truth for available films. **Generated/edited by `addMovies.ts`, not by hand** (see below).
@@ -46,6 +47,31 @@ to type-check after changes.
   - `Shelf.tsx` — one shelf row; renders `BluRayCase`s, shows "Empty Shelf" placeholder.
   - `BluRayCase.tsx` — a single disc case (poster, Blu-ray 3D banner, glossy overlay, wanted = dashed/greyed). Also exports the shared `cn()` util.
   - `AddMovieModal.tsx` — "Discovery Scanner": search all `MOVIES`, toggle owned/wanted state.
+
+## Backend / persistence (Supabase)
+
+The collection syncs to a **shared Supabase project** (`worldcup-2026-fantasy`,
+ref `evwpfhvzdayzuexytmwp`) that also hosts an unrelated World Cup fantasy app.
+**Never touch the World Cup tables** (`leagues`, `league_secrets`,
+`live_matches`, `recaps`, `bracket_picks`). Our objects are all `archive_*` in
+the `public` schema:
+
+- `archive_collection (movie_id text pk, state text, updated_at)` — RLS on;
+  **anon = SELECT only**. `state` is `'owned' | 'wanted'`; `'none'` = row absent.
+- `archive_config (id, edit_secret)` — RLS on with **no policies**, so the anon
+  key can never read it. Holds the curator passphrase.
+- `archive_set_state(movie_id, state, secret)` — `SECURITY DEFINER` RPC; the
+  only write path. Checks the secret, then upserts/deletes.
+- `archive_verify_secret(secret) → bool` — `SECURITY DEFINER` RPC for the
+  unlock UI to validate a passphrase without writing.
+
+Client wiring lives in **`src/lib/supabase.ts`**. The Supabase URL + publishable
+(anon) key are **committed there on purpose** — they're public by design; all
+writes are secret-gated and every table is protected by RLS. Overridable via
+`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` env vars. `src/vite-env.d.ts`
+provides the `import.meta.env` types.
+
+To change the passphrase: `update public.archive_config set edit_secret = '…' where id = 1;`
 
 ## Adding movies (`addMovies.ts`)
 

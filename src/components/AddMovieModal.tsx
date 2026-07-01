@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
 import { Movie, CollectionState } from '../types';
-import { Search, X, Check, Eye } from 'lucide-react';
+import { Search, X, Check, Eye, Lock } from 'lucide-react';
 import { MOVIES } from '../data/movies';
 
 interface AddMovieModalProps {
   collection: Record<string, CollectionState>;
+  canEdit: boolean;
   onClose: () => void;
   onUpdateState: (movieId: string, state: CollectionState) => void;
 }
 
-export function AddMovieModal({ collection, onClose, onUpdateState }: AddMovieModalProps) {
+export function AddMovieModal({ collection, canEdit, onClose, onUpdateState }: AddMovieModalProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
   const filteredMovies = MOVIES.filter(m => 
@@ -30,6 +31,14 @@ export function AddMovieModal({ collection, onClose, onUpdateState }: AddMovieMo
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {/* Read-only notice */}
+        {!canEdit && (
+          <div className="px-4 py-2 border-b border-white/5 bg-amber-500/5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-amber-400/80">
+            <Lock className="w-3 h-3" />
+            Read-only — unlock curator mode to modify the archive.
+          </div>
+        )}
 
         {/* Search */}
         <div className="p-4 border-b border-white/5 bg-black/20">
