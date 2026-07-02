@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { CollectionState } from './types';
+import { AnimatePresence } from 'motion/react';
+import { CollectionState, Movie } from './types';
 import { MOVIES } from './data/movies';
 import { Shelf } from './components/Shelf';
 import { AddMovieModal } from './components/AddMovieModal';
+import { MoviePreview } from './components/MoviePreview';
 import { UnlockModal } from './components/UnlockModal';
 import { supabase } from './lib/supabase';
 import { Disc3, Plus, ArrowUpDown, Lock, Unlock, CloudOff } from 'lucide-react';
@@ -31,6 +33,7 @@ export default function App() {
     localStorage.getItem(SECRET_KEY)
   );
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [previewMovie, setPreviewMovie] = useState<Movie | null>(null);
   const [isUnlockOpen, setIsUnlockOpen] = useState(false);
   const [offline, setOffline] = useState(false);
   const [sortOption, setSortOption] = useState<SortOption>('title_asc');
@@ -246,11 +249,26 @@ export default function App() {
               index={idx}
               movies={shelfMovies}
               genre={genreFilter}
-              onMovieClick={() => setIsModalOpen(true)}
+              onMovieClick={(movie) => setPreviewMovie(movie)}
             />
           ))}
         </div>
       </main>
+
+      {/* Enlarged disc preview (shared-layout morph from the shelf) */}
+      <AnimatePresence>
+        {previewMovie && (
+          <MoviePreview
+            movie={previewMovie}
+            state={collection[previewMovie.id] ?? 'none'}
+            onClose={() => setPreviewMovie(null)}
+            onOpenScanner={() => {
+              setPreviewMovie(null);
+              setIsModalOpen(true);
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Modals */}
       {isModalOpen && (
